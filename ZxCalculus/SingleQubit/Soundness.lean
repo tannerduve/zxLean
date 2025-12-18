@@ -236,7 +236,6 @@ lemma soundness_x_pi_copy (α : ZMod 8) :
   rfl
 
 section EulerDecomp
-attribute [-instance] Pi.instMul
 
 -- Soundness of the Euler decomposition rule for `H`:
 -- the matrix of `H` agrees up to non-zero scalar with `Z 2 ∘ X 2 ∘ Z 2`.
