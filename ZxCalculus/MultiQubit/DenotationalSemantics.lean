@@ -3,18 +3,19 @@ import QuantumInfo.Finite.Qubit.Basic
 import QuantumInfo.ForMathlib.Matrix
 import ZxCalculus.MultiQubit.AST
 import Mathlib.LinearAlgebra.Matrix.Kronecker
+import Mathlib.LinearAlgebra.Matrix.ToLin
 
 /-!
 # Denotational semantics for the ZX-calculus
 
-This file interprets ZX diagrams with `n` inputs and `m` outputs as matrices
-acting on \(2^n\)- and \(2^m\)-dimensional complex Hilbert spaces.  It uses the
+This file interprets ZX diagrams with `n` inputs and `m` outputs as linear maps
+between \(2^n\)- and \(2^m\)-dimensional complex vector spaces. It uses the
 `QuantumInfo` library for kets, bras and standard single–qubit gates, together
-with Mathlib's matrix and Kronecker product infrastructure.
+with Mathlib's matrix, Kronecker product, and `Matrix.toLin'` infrastructure.
 
 Multi–qubit systems are modelled as tensor powers of the single–qubit space,
 and the basic ZX generators (spiders, swap, cup, cap, …) are given their usual
-matrix semantics.
+linear map semantics.
 -/
 
 open Matrix Complex Real
@@ -24,8 +25,8 @@ noncomputable section
 
 /-! ### Type definitions -/
 
-/-- Linear maps between `n`-qubit and `m`-qubit spaces, written as matrices over `ℂ`. -/
-abbrev LinMap (n m : ℕ) := Matrix (Fin (2^m)) (Fin (2^n)) ℂ
+/-- Linear maps between `n`-qubit and `m`-qubit spaces. -/
+abbrev LinMap (n m : ℕ) := (Fin (2^n) → ℂ) →ₗ[ℂ] (Fin (2^m) → ℂ)
 
 /-! ### Converting between kets and matrices -/
 
@@ -146,12 +147,12 @@ lemma CNOT_gate_matrix :
         simp only [CNOT_matrix, CNOT_gate, Qubit.X, reindex_apply]
         fin_cases i <;> fin_cases j <;> rfl
 
-/-! ### Spider operators -/
+/-! ### Spider operators (matrix form) -/
 
-/-- Z-spider with phase `α * π`, with `n` inputs and `m` outputs.
+/-- Z-spider matrix with phase `α * π`, with `n` inputs and `m` outputs.
 
 Matrix: \`∣0⟩^{⊗ m} ⟨0∣^{⊗ n} + e^{i α π} ∣1⟩^{⊗ m} ⟨1∣^{⊗ n}\`. -/
-def Z_spider (α : ZMod 8) (n m : ℕ) : LinMap n m :=
+def Z_spider (α : ZMod 8) (n m : ℕ) : Matrix (Fin (2^m)) (Fin (2^n)) ℂ :=
   let phase := ((α.val : ℝ) * π) / 4
   -- Build |0⟩^⊗m and |1⟩^⊗m using ket_pow
   let ket0_m := ket_pow ket0 m
@@ -166,10 +167,10 @@ def Z_spider (α : ZMod 8) (n m : ℕ) : LinMap n m :=
   -- Outer products: |0⟩^⊗m ⟨0|^⊗n + e^(iαπ) |1⟩^⊗m ⟨1|^⊗n
   mat0_m * mat0_n + (Complex.exp (Complex.I * phase) • (mat1_m * mat1_n))
 
-/-- X-spider with phase `α * π`.
+/-- X-spider matrix with phase `α * π`.
 
 Matrix: \`∣+⟩^{⊗ m} ⟨+∣^{⊗ n} + e^{i α π} ∣-⟩^{⊗ m} ⟨-∣^{⊗ n}\`. -/
-def X_spider (α : ZMod 8) (n m : ℕ) : LinMap n m :=
+def X_spider (α : ZMod 8) (n m : ℕ) : Matrix (Fin (2^m)) (Fin (2^n)) ℂ :=
   let phase := ((α.val : ℝ) * π) / 4
   let ketPlus_m := ket_pow ketPlus m
   let ketMinus_m := ket_pow ketMinus m
@@ -188,7 +189,7 @@ The swap exchanges two subsystems: swap(|a⟩ₙ ⊗ |b⟩ₘ) = |b⟩ₘ ⊗ |a
 Equivalently: |00⟩⟨00| + |01⟩⟨10| + |10⟩⟨01| + |11⟩⟨11|
 -/
 
-def swap_matrix (n m : ℕ) : LinMap (n + m) (m + n) :=
+def swap_matrix (n m : ℕ) : Matrix (Fin (2^(m+n))) (Fin (2^(n+m))) ℂ :=
   Matrix.of fun (i : Fin (2^(m+n))) (j : Fin (2^(n+m))) =>
     -- Decompose indices: i corresponds to output (m qubits then n qubits)
     --                    j corresponds to input (n qubits then m qubits)
@@ -199,16 +200,13 @@ def swap_matrix (n m : ℕ) : LinMap (n + m) (m + n) :=
     -- Swap connects input |n_in, m_in⟩ to output |m_in, n_in⟩
     if m_out = m_in && n_out = n_in then 1 else 0
 
-/-! ### Generator Interpretation -/
+/-! ### Matrix-level Generator Interpretation -/
 
-/--
-Interpret primitive ZX generators
--/
-def interpGen {n m : ℕ} (g : Generator n m) : LinMap n m :=
+/-- Interpret primitive ZX generators as matrices. -/
+def interpGen_matrix {n m : ℕ} (g : Generator n m) : Matrix (Fin (2^m)) (Fin (2^n)) ℂ :=
   match g with
   | .empty => 1
-  | .id => 1  -- Or use (unitaryToMatrix (1 : 𝐔[Fin 2]))
-  | .swap n m => swap_matrix n m
+  | .id => 1
   | .H => unitaryToMatrix H_gate
   | .Z α n m => Z_spider α n m
   | .X α n m => X_spider α n m
@@ -223,28 +221,54 @@ def interpGen {n m : ℕ} (g : Generator n m) : LinMap n m :=
     let vec11 := ketToVec ket11
     Matrix.reindex (Equiv.refl _) finProdFinEquiv ((vec00 + vec11)ᴴ)
 
-/-! ### Tensor Product for Linear Maps -/
+/-! ### Tensor Product for Matrices -/
 
 open Kronecker
 
-def tensLin {n₁ m₁ n₂ m₂}
-  (A : LinMap n₁ m₁) (B : LinMap n₂ m₂) : LinMap (n₁ + n₂) (m₁ + m₂) :=
+def tensLin_matrix {n₁ m₁ n₂ m₂}
+  (A : Matrix (Fin (2 ^ m₁)) (Fin (2 ^ n₁)) ℂ)
+  (B : Matrix (Fin (2 ^ m₂)) (Fin (2 ^ n₂)) ℂ) :
+  Matrix (Fin (2^(m₁+m₂))) (Fin (2^(n₁+n₂))) ℂ :=
   Matrix.reindex
     (finProdFinEquiv.trans (Equiv.cast (by ring_nf)))
     (finProdFinEquiv.trans (Equiv.cast (by ring_nf)))
     (A ⊗ₖ B)
+
+/-! ### Matrix-level interpretation -/
+
+/-- Interpret ZX diagrams as matrices. -/
+def interp_matrix {n m : ℕ} : ZxTerm n m → Matrix (Fin (2^m)) (Fin (2^n)) ℂ
+  | .gen g => interpGen_matrix g
+  | .comp f g => interp_matrix g * interp_matrix f
+  | .tens f g => tensLin_matrix (interp_matrix f) (interp_matrix g)
+  | .swap n m => swap_matrix n m
+
+/-! ### Linear Map Interpretation -/
+
+/-- Interpret primitive ZX generators as linear maps. -/
+def interpGen {n m : ℕ} (g : Generator n m) : LinMap n m :=
+  Matrix.toLin' (interpGen_matrix g)
+
+/-- Tensor product of linear maps between qubit spaces. -/
+def tensLin {n₁ m₁ n₂ m₂}
+  (A : LinMap n₁ m₁) (B : LinMap n₂ m₂) : LinMap (n₁ + n₂) (m₁ + m₂) :=
+  Matrix.toLin' (tensLin_matrix (LinearMap.toMatrix' A) (LinearMap.toMatrix' B))
 
 namespace ZxCalcNotation
 scoped[Zx] infixl:70 " ⊗ₗ " => tensLin
 end ZxCalcNotation
 open scoped Zx
 
-/-! ### Main Interpretation -/
+/-- Interpret ZX diagrams as linear maps, using QuantumInfo infrastructure. -/
+def interp {n m : ℕ} (t : ZxTerm n m) : LinMap n m :=
+  Matrix.toLin' (interp_matrix t)
 
-/--
-Interpret ZX diagrams as matrices, using QuantumInfo infrastructure.
--/
-def interp {n m : ℕ} : ZxTerm n m → LinMap n m
-  | .gen g => interpGen g
-  | .comp f g => interp g * interp f
-  | .tens f g => interp f ⊗ₗ interp g
+/-! ### Bridge lemmas between linear map and matrix interpretations -/
+
+@[simp] lemma interp_eq_toLin'_matrix {n m : ℕ} (t : ZxTerm n m) :
+    interp t = Matrix.toLin' (interp_matrix t) := rfl
+
+@[simp] lemma interpGen_eq_toLin'_matrix {n m : ℕ} (g : Generator n m) :
+    interpGen g = Matrix.toLin' (interpGen_matrix g) := rfl
+
+end

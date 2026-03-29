@@ -63,15 +63,15 @@ def PauliX : ZxTerm 1 1 := Rx 4
 /-! Semantics proofs -/
 
 /-
-Want to show H, S, CNOT, and T diagrams map to the correct matrices via `interp`
+Want to show H, S, CNOT, and T diagrams map to the correct linear maps via `interp`
 This amounts to soundness of Clifford+T (i think?)
 -/
 
-theorem H_gate_sound : interp (ZxTerm.H) = H_gate := by
-    simp only [H, interp, interpGen, unitaryToMatrix, Nat.reducePow]
+theorem H_gate_sound : interp (ZxTerm.H) = Matrix.toLin' (unitaryToMatrix H_gate) := by
+    simp only [H, interp, interp_matrix, interpGen_matrix, unitaryToMatrix, Nat.reducePow]
 
-theorem S_gate_sound : interp S = S_gate := by
-  simp only [S, Rz, Z, interp, interpGen, Z_spider, qubitSpaceToVec]
+theorem S_gate_sound : interp_matrix S = S_gate.val := by
+  simp only [S, Rz, Z, interp_matrix, interpGen_matrix, Z_spider, qubitSpaceToVec]
   ext i j
   fin_cases i <;> fin_cases j <;> simp [
     S_gate, Qubit.S, ket_pow, ket0, ket1,
@@ -104,8 +104,8 @@ lemma sqrt_two_over_two_mul_sqrt_two : sqrt 2 / 2 * sqrt 2 = (1 : ℝ) := by
 lemma sqrt_two_mul_sqrt_two_over_two : sqrt 2 * (sqrt 2 / 2) = (1 : ℝ) := by
   simpa [mul_comm] using sqrt_two_over_two_mul_sqrt_two
 
-theorem T_gate_sound : interp T = T_gate := by
-  simp only [T, Rz, Z, interp, interpGen, Z_spider, qubitSpaceToVec]
+theorem T_gate_sound : interp_matrix T = T_gate.val := by
+  simp only [T, Rz, Z, interp_matrix, interpGen_matrix, Z_spider, qubitSpaceToVec]
   ext i j
   fin_cases i <;> fin_cases j <;> simp [
     T_gate, Qubit.T, ket_pow, ket0, ket1,
@@ -144,139 +144,139 @@ The CNOT matrix is the standard controlled-NOT permutation matrix:
 -- ugly and incomplete proof of soundness for CNOT, not needed for now
 
 -- Row 0 entries
-lemma cnot_entry_00 : interp CNOT 0 0 = 1 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_00 : interp_matrix CNOT 0 0 = 1 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_01 : interp CNOT 0 1 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_01 : interp_matrix CNOT 0 1 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_02 : interp CNOT 0 2 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_02 : interp_matrix CNOT 0 2 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_03 : interp CNOT 0 3 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_03 : interp_matrix CNOT 0 3 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
 -- Row 1 entries
-lemma cnot_entry_10 : interp CNOT 1 0 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_10 : interp_matrix CNOT 1 0 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_11 : interp CNOT 1 1 = 1 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_11 : interp_matrix CNOT 1 1 = 1 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_12 : interp CNOT 1 2 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_12 : interp_matrix CNOT 1 2 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_13 : interp CNOT 1 3 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_13 : interp_matrix CNOT 1 3 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
 -- Row 2 entries
-lemma cnot_entry_20 : interp CNOT 2 0 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_20 : interp_matrix CNOT 2 0 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_21 : interp CNOT 2 1 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_21 : interp_matrix CNOT 2 1 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_22 : interp CNOT 2 2 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_22 : interp_matrix CNOT 2 2 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_23 : interp CNOT 2 3 = 1 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_23 : interp_matrix CNOT 2 3 = 1 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
 -- Row 3 entries
-lemma cnot_entry_30 : interp CNOT 3 0 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_30 : interp_matrix CNOT 3 0 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_31 : interp CNOT 3 1 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_31 : interp_matrix CNOT 3 1 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_32 : interp CNOT 3 2 = 1 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_32 : interp_matrix CNOT 3 2 = 1 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
-lemma cnot_entry_33 : interp CNOT 3 3 = 0 := by
-  unfold CNOT interp
-  norm_num [interpGen, tensLin, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
+lemma cnot_entry_33 : interp_matrix CNOT 3 3 = 0 := by
+  unfold CNOT interp_matrix
+  norm_num [interpGen_matrix, tensLin_matrix, Z_spider, X_spider, qubitSpaceToVec, ket_pow, ket0, ket1,
             ketPlus, ketMinus, Ket.normalize, qubitSpaceEquiv, Ket.basis,
             Matrix.mul_apply, Matrix.kroneckerMap, Matrix.reindex_apply,
             finProdFinEquiv, Equiv.prodCongr_apply, Equiv.cast_apply]
   sorry
 
 /-- CNOT soundness: the ZX interpretation equals the standard matrix -/
-theorem CNOT_gate_sound : interp CNOT = CNOT_matrix := by
+theorem CNOT_gate_sound : interp_matrix CNOT = CNOT_matrix := by
   ext i j
   fin_cases i <;> fin_cases j
   · -- case 0 0

@@ -8,63 +8,96 @@ set_option linter.unusedTactic false
 set_option linter.style.multiGoal false
 set_option linter.style.setOption false
 set_option maxHeartbeats 2000000
-open SingleQubit
+namespace SingleQubit
 
 /-!
 # Soundness of the single-qubit ZX-calculus
 
 This file proves **soundness** of the single-qubit ZX rewrite system:
 if two diagrams are related by the equational theory `ZxEquiv`, then
-their denotational semantics as 2×2 complex matrices agree up to a
+their denotational semantics as linear maps on ℂ² agree up to a
 non-zero global phase.
 
 The main ingredients are:
 
-- `EqualUpToScalar`: a relation `A ≈ B` on matrices expressing equality
+- `EqualUpToScalar`: a relation `A ≈ B` on linear maps expressing equality
   up to a non-zero scalar factor.
 - Low-level matrix facts from `MatrixLemmas` and `lemmas`, including an
   explicit Euler decomposition of the Hadamard gate.
-- `soundness_euler_decomp`: the matrix-level counterpart of the
+- `soundness_euler_decomp`: the linear-map-level counterpart of the
   Euler decomposition rewrite rule.
 - `soundness`: the main theorem stating
   `ZxEquiv A B → interp A ≈ interp B`.
 -/
 
-def EqualUpToScalar {n m : Type*} [Fintype n] [Fintype m]
-    (A B : Matrix n m ℂ) : Prop :=
+/-! ### EqualUpToScalar for linear maps -/
+
+def EqualUpToScalar {V W : Type*} [AddCommMonoid V] [Module ℂ V]
+    [AddCommMonoid W] [Module ℂ W] (A B : V →ₗ[ℂ] W) : Prop :=
   ∃ (c : ℂ), c ≠ 0 ∧ A = c • B
 
-notation:50 A " ≈ " B => EqualUpToScalar A B
+local notation:50 A " ≈ₛ " B => EqualUpToScalar A B
 
 namespace EqualUpToScalar
 
 @[refl]
-lemma refl {n m : Type*} [Fintype n] [Fintype m] (A : Matrix n m ℂ) :
-    A ≈ A := by
+lemma refl {V W : Type*} [AddCommMonoid V] [Module ℂ V]
+    [AddCommMonoid W] [Module ℂ W] (A : V →ₗ[ℂ] W) :
+    A ≈ₛ A := by
   use 1
   simp
 
 @[symm]
-lemma symm {n m : Type*} [Fintype n] [Fintype m] {A B : Matrix n m ℂ}
-    (h : A ≈ B) : B ≈ A := by
+lemma symm {V W : Type*} [AddCommMonoid V] [Module ℂ V]
+    [AddCommMonoid W] [Module ℂ W] {A B : V →ₗ[ℂ] W}
+    (h : A ≈ₛ B) : B ≈ₛ A := by
   obtain ⟨c, hc, hab⟩ := h
   use c⁻¹
   constructor
   · exact inv_ne_zero hc
   · rw [hab]
-    aesop
+    ext v
+    simp [smul_smul, inv_mul_cancel₀ hc]
 
 @[trans]
-lemma trans {n m : Type*} [Fintype n] [Fintype m] {A B C : Matrix n m ℂ}
-    (hab : A ≈ B) (hbc : B ≈ C) : A ≈ C := by
+lemma trans {V W : Type*} [AddCommMonoid V] [Module ℂ V]
+    [AddCommMonoid W] [Module ℂ W] {A B C : V →ₗ[ℂ] W}
+    (hab : A ≈ₛ B) (hbc : B ≈ₛ C) : A ≈ₛ C := by
   obtain ⟨c₁, hc₁, hab⟩ := hab
   obtain ⟨c₂, hc₂, hbc⟩ := hbc
   use c₁ * c₂
   constructor
   · exact mul_ne_zero hc₁ hc₂
-  · rw [hab, hbc, smul_smul]
+  · rw [hab, hbc]
+    ext v
+    simp [LinearMap.smul_apply, smul_smul]
 
 end EqualUpToScalar
+
+/-! ### Bridge lemmas: reduce linear map goals to matrix goals -/
+
+/-- Equality of `interp` reduces to equality of `interp_matrix`. -/
+lemma interp_eq_iff_matrix {n m : Bool} (A B : ZxDiagram n m) :
+    interp A = interp B ↔ interp_matrix A = interp_matrix B := by
+  simp only [interp]
+  exact (Matrix.toLin' (R := ℂ)).injective.eq_iff
+
+/-- `EqualUpToScalar` on `interp` reduces to matrix-level scalar equality. -/
+lemma equalUpToScalar_interp_iff {n m : Bool} (A B : ZxDiagram n m) :
+    (interp A ≈ₛ interp B) ↔
+    ∃ (c : ℂ), c ≠ 0 ∧ interp_matrix A = c • interp_matrix B := by
+  simp only [EqualUpToScalar, interp]
+  constructor
+  · rintro ⟨c, hc, h⟩
+    use c, hc
+    have : Matrix.toLin' (interp_matrix A) = Matrix.toLin' (c • interp_matrix B) := by
+      rw [h, map_smul]
+    exact (Matrix.toLin' (R := ℂ)).injective this
+  · rintro ⟨c, hc, h⟩
+    use c, hc
+    rw [h, map_smul]
+
+/-! ### Helper lemmas -/
 
 @[simp] lemma ket0_vec_apply (i : Fin 2) :
     ket0.vec i = if i = 0 then 1 else 0 := by
@@ -88,26 +121,30 @@ end EqualUpToScalar
 @[simp] lemma zmod8_val_2 : ((2 : ZMod 8).val : ℝ) = 2 := rfl
 @[simp] lemma zmod8_val_4 : ((4 : ZMod 8).val : ℝ) = 4 := rfl
 
--- `Z_spider 4` coincides with the usual Pauli Z gate on one qubit.
-lemma z_spider_4_eq_pauliZ : SingleQubit.Z_spider 4 = Z_gate.val := by
-  simp only [SingleQubit.Z_spider, Z_gate, Qubit.Z, zmod8_val_4]
+-- `Z_spider_matrix 4` coincides with the usual Pauli Z gate on one qubit.
+lemma z_spider_4_eq_pauliZ : SingleQubit.Z_spider_matrix 4 = Z_gate.val := by
+  simp only [SingleQubit.Z_spider_matrix, Z_gate, Qubit.Z, zmod8_val_4]
   rw [Complex.exp_eq_exp_re_mul_sin_add_cos]
   ext i j
   fin_cases i <;> fin_cases j <;> simp
 
--- `X_spider 4` coincides with the usual Pauli X gate on one qubit.
-lemma x_spider_4_eq_pauliX : SingleQubit.X_spider 4 = X_gate.val := by
-  simp only [SingleQubit.X_spider, X_gate, Qubit.X, zmod8_val_4]
+-- `X_spider_matrix 4` coincides with the usual Pauli X gate on one qubit.
+lemma x_spider_4_eq_pauliX : SingleQubit.X_spider_matrix 4 = X_gate.val := by
+  simp only [SingleQubit.X_spider_matrix, X_gate, Qubit.X, zmod8_val_4]
   have h_exp : Complex.exp (Complex.I * (4 * Real.pi) / 4) = -1 := by
     convert Complex.exp_pi_mul_I using 2
     ring
   simp [h_exp]
   rfl
 
+/-! ### Individual soundness lemmas -/
+
 -- Z-spider with phase 0 is semantically the identity.
 lemma soundness_z_id :
     interp (Z 0) = interp id := by
-  simp only [Z, SingleQubit.interp, SingleQubit.Z_spider, Matrix.vecCons, Nat.succ_eq_add_one,
+  rw [interp_eq_iff_matrix]
+  simp only [Z, SingleQubit.interp_matrix,
+  SingleQubit.Z_spider_matrix, Matrix.vecCons, Nat.succ_eq_add_one,
     Nat.reduceAdd, ZMod.val_zero, CharP.cast_eq_zero, Complex.ofReal_zero, zero_mul, mul_zero,
     zero_div, Complex.exp_zero, SingleQubit.id]
   ext i j
@@ -116,7 +153,9 @@ lemma soundness_z_id :
 -- X-spider with phase 0 is semantically the identity.
 lemma soundness_x_id :
   interp (X 0) = interp id := by
-  simp only [X, SingleQubit.interp, SingleQubit.X_spider, Matrix.vecCons, Nat.succ_eq_add_one,
+  rw [interp_eq_iff_matrix]
+  simp only [X, SingleQubit.interp_matrix,
+  SingleQubit.X_spider_matrix, Matrix.vecCons, Nat.succ_eq_add_one,
     Nat.reduceAdd, ZMod.val_zero, CharP.cast_eq_zero, Complex.ofReal_zero, zero_mul, mul_zero,
     zero_div, Complex.exp_zero, add_self_div_two, sub_self, SingleQubit.id]
   ext i j
@@ -125,8 +164,9 @@ lemma soundness_x_id :
 -- Semantic version of the "colour-change" rule turning Z into X via H.
 lemma soundness_color_change_z (α : ZMod 8) :
   interp ((H ; (Z α)) ; H) = interp (X α) := by
-  simp only [H, Z, X, SingleQubit.interp,
-  H_gate, Qubit.H, SingleQubit.Z_spider, SingleQubit.X_spider]
+  rw [interp_eq_iff_matrix]
+  simp only [H, Z, X, SingleQubit.interp_matrix,
+  H_gate, Qubit.H, SingleQubit.Z_spider_matrix, SingleQubit.X_spider_matrix]
   ext i j
   fin_cases i <;> fin_cases j <;> norm_num [Matrix.vecMul, Matrix.mul_apply]
   · ring_nf
@@ -155,8 +195,9 @@ lemma soundness_color_change_z (α : ZMod 8) :
 -- Semantic version of the "colour-change" rule turning X into Z via H.
 lemma soundness_color_change_x (α : ZMod 8) :
   interp (ZxDiagram.comp (ZxDiagram.comp H (X α)) H) = interp (Z α) := by
-  simp only [H, X, Z, SingleQubit.interp, H_gate, Qubit.H,
-  SingleQubit.X_spider, SingleQubit.Z_spider]
+  rw [interp_eq_iff_matrix]
+  simp only [H, X, Z, SingleQubit.interp_matrix, H_gate, Qubit.H,
+  SingleQubit.X_spider_matrix, SingleQubit.Z_spider_matrix]
   ext i j
   fin_cases i <;> fin_cases j <;> norm_num [Complex.ext_iff,
   Matrix.mul_apply] <;> ring_nf <;> norm_num [Complex.exp_re, Complex.exp_im]
@@ -167,7 +208,8 @@ lemma soundness_color_change_x (α : ZMod 8) :
 -- Semantic version of Z-spider fusion: phases add.
 lemma soundness_z_fus (α β : ZMod 8) :
     interp (ZxDiagram.comp (Z α) (Z β)) = interp (Z (α + β)) := by
-  simp [SingleQubit.interp, Z, SingleQubit.Z_spider]
+  rw [interp_eq_iff_matrix]
+  simp [SingleQubit.interp_matrix, Z, SingleQubit.Z_spider_matrix]
   ext i j
   fin_cases i <;> fin_cases j <;> norm_num [ Matrix.mul_apply ] ; ring_nf;
   rw [←Complex.exp_add];
@@ -190,7 +232,8 @@ lemma soundness_z_fus (α β : ZMod 8) :
 -- Semantic version of X-spider fusion: phases add.
 lemma soundness_x_fus (α β : ZMod 8) :
     interp (ZxDiagram.comp (X α) (X β)) = interp (X (α + β)) := by
-  simp [SingleQubit.interp, X, SingleQubit.X_spider]
+  rw [interp_eq_iff_matrix]
+  simp [SingleQubit.interp_matrix, X, SingleQubit.X_spider_matrix]
   ext i j
   fin_cases i <;> fin_cases j <;> norm_num [Matrix.mul_apply] <;> field_simp <;> ring_nf <;>
   have h := exp_add_zmod8 α β
@@ -198,8 +241,10 @@ lemma soundness_x_fus (α β : ZMod 8) :
 
 -- Soundness of the `z_pi_copy` rule (π-phase copy through an X-spider).
 lemma soundness_z_pi_copy (α : ZMod 8) :
-    interp (ZxDiagram.comp (Z 4) (X α)) ≈ interp (ZxDiagram.comp (X (-α)) (Z 4)) := by
-  simp only [SingleQubit.interp, X, SingleQubit.X_spider, ZMod.natCast_val, Z, SingleQubit.Z_spider]
+    interp (ZxDiagram.comp (Z 4) (X α)) ≈ₛ interp (ZxDiagram.comp (X (-α)) (Z 4)) := by
+  rw [equalUpToScalar_interp_iff]
+  simp only [SingleQubit.interp_matrix, X, SingleQubit.X_spider_matrix,
+    ZMod.natCast_val, Z, SingleQubit.Z_spider_matrix]
   use Complex.exp (Complex.I * ↑α.cast * ↑Real.pi * (1 / 4))
   constructor
   · simp
@@ -213,8 +258,10 @@ lemma soundness_z_pi_copy (α : ZMod 8) :
 
 -- Soundness of the `x_pi_copy` rule (π-phase copy through a Z-spider).
 lemma soundness_x_pi_copy (α : ZMod 8) :
-    interp (ZxDiagram.comp (X 4) (Z α)) ≈ interp (ZxDiagram.comp (Z (-α)) (X 4)) := by
-  simp [SingleQubit.interp, Z, X, SingleQubit.X_spider, SingleQubit.Z_spider, EqualUpToScalar]
+    interp (ZxDiagram.comp (X 4) (Z α)) ≈ₛ interp (ZxDiagram.comp (Z (-α)) (X 4)) := by
+  rw [equalUpToScalar_interp_iff]
+  simp [SingleQubit.interp_matrix, Z, X,
+    SingleQubit.X_spider_matrix, SingleQubit.Z_spider_matrix]
   use Complex.exp (Complex.I * (α.cast * Real.pi) / 4)
   constructor
   · norm_num [Complex.exp_ne_zero]
@@ -239,12 +286,12 @@ section EulerDecomp
 attribute [-instance] Pi.instMul
 
 -- Soundness of the Euler decomposition rule for `H`:
--- the matrix of `H` agrees up to non-zero scalar with `Z 2 ∘ X 2 ∘ Z 2`.
+-- the linear map of `H` agrees up to non-zero scalar with `Z 2 ∘ X 2 ∘ Z 2`.
 lemma soundness_euler_decomp :
-    interp H ≈ interp (ZxDiagram.comp (Z 2) (ZxDiagram.comp (X 2) (Z 2))) := by
-  unfold EqualUpToScalar
-  simp only [SingleQubit.interp, H, Z, X,
-  SingleQubit.Z_spider, SingleQubit.X_spider, H_gate, Qubit.H]
+    interp H ≈ₛ interp (ZxDiagram.comp (Z 2) (ZxDiagram.comp (X 2) (Z 2))) := by
+  rw [equalUpToScalar_interp_iff]
+  simp only [SingleQubit.interp_matrix, H, Z, X,
+  SingleQubit.Z_spider_matrix, SingleQubit.X_spider_matrix, H_gate, Qubit.H]
   use (Real.sqrt 2 * (1 - Complex.I)) / 2
   constructor
   · norm_num [Complex.ext_iff]
@@ -261,15 +308,14 @@ lemma soundness_euler_decomp :
 
 end EulerDecomp
 
-lemma eq_upTo_of_eq {n m : Type*} [Fintype n] [Fintype m]
-    (A B : Matrix n m ℂ) (h : A = B) : A ≈ B := by
-    use 1
-    simp; apply h
+lemma eq_upTo_of_eq {n m : Bool} (A B : ZxDiagram n m) (h : interp A = interp B) :
+    interp A ≈ₛ interp B := by
+    exact ⟨1, one_ne_zero, by rwa [one_smul]⟩
 
 /-! ### Main soundness theorem -/
 
 theorem soundness {n m : Bool} {A B : ZxDiagram n m} (h : ZxEquiv A B) :
-    interp A ≈ interp B := by
+    interp A ≈ₛ interp B := by
     induction h
     · case refl _ _ _ =>
       rfl
@@ -278,29 +324,29 @@ theorem soundness {n m : Bool} {A B : ZxDiagram n m} (h : ZxEquiv A B) :
     · case trans n' m' f g h a₁ a₂ ih₁ ih₂ =>
       apply EqualUpToScalar.trans ih₁ ih₂
     · case seq_cong n k m f₁ f₂ g₁ g₂ a₁ a₂ ih₁ ih₂ =>
-      obtain ⟨w₁, hw₁⟩ := ih₁
-      obtain ⟨w₂, hw₂⟩ := ih₂
-      simp [SingleQubit.interp];
-      rw [hw₁.2, hw₂.2]
-      use w₁ • w₂
-      constructor
-      · aesop
-      · simp [smul_smul]
+      rw [equalUpToScalar_interp_iff] at ih₁ ih₂ ⊢
+      obtain ⟨w₁, hw₁_ne, hw₁_eq⟩ := ih₁
+      obtain ⟨w₂, hw₂_ne, hw₂_eq⟩ := ih₂
+      use w₁ * w₂, mul_ne_zero hw₁_ne hw₂_ne
+      simp only [SingleQubit.interp_matrix]
+      rw [hw₁_eq, hw₂_eq, smul_mul_assoc, mul_smul_comm, smul_smul,
+        mul_comm w₂ w₁]
     · case assoc_comp n k l m f g h =>
-      simp [SingleQubit.interp, Matrix.mul_assoc];
-      rfl
+      apply eq_upTo_of_eq
+      rw [interp_eq_iff_matrix]
+      simp [SingleQubit.interp_matrix, Matrix.mul_assoc]
     · case unit_comp_l f =>
-      simp [SingleQubit.interp]
       apply eq_upTo_of_eq
-      rfl
+      rw [interp_eq_iff_matrix]
+      simp [SingleQubit.interp_matrix]
     · case unit_comp_r f =>
-      simp [SingleQubit.interp]
       apply eq_upTo_of_eq
-      rfl
+      rw [interp_eq_iff_matrix]
+      simp [SingleQubit.interp_matrix]
     · case empty_unit =>
-      simp [SingleQubit.interp]
       apply eq_upTo_of_eq
-      rfl
+      rw [interp_eq_iff_matrix]
+      simp [SingleQubit.interp_matrix]
     · case z_id =>
       apply eq_upTo_of_eq
       apply soundness_z_id
@@ -325,7 +371,8 @@ theorem soundness {n m : Bool} {A B : ZxDiagram n m} (h : ZxEquiv A B) :
       exact @soundness_color_change_x α
     · case euler_decomp => apply soundness_euler_decomp
     · case h_involutive =>
-      simp [SingleQubit.interp, H_gate, Qubit.H]
+      rw [equalUpToScalar_interp_iff]
+      simp [SingleQubit.interp_matrix, H_gate, Qubit.H]
       use 1
       constructor
       · simp
@@ -335,3 +382,5 @@ theorem soundness {n m : Bool} {A B : ZxDiagram n m} (h : ZxEquiv A B) :
         · norm_num [ ← Complex.ofReal_pow ];
         · norm_cast
           norm_num [ ← two_mul ]
+
+end SingleQubit

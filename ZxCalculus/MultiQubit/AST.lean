@@ -34,7 +34,6 @@ indexed by number of input and output wires
 ### Structural Generators
 * `empty`: The empty diagram (no wires)
 * `id`: Identity wire
-* `swap n m`: Permutes n wires with m wires
 
 ### Quantum Gates
 * `H`: Hadamard gate (basis change between Z and X bases)
@@ -50,8 +49,6 @@ inductive Generator : ℕ → ℕ → Type where
   | empty : Generator 0 0
   /-- Identity wire (does nothing) -/
   | id : Generator 1 1
-  /-- Swap/permutation: exchanges n wires with m wires -/
-  | swap (n m : ℕ) : Generator (n + m) (m + n)
   /-- Hadamard gate: rotates between Z and X bases -/
   | H : Generator 1 1
   /-- Green spider (Z-basis) with phase α*π, n inputs, m outputs -/
@@ -81,6 +78,8 @@ inductive ZxTerm : ℕ → ℕ → Type where
   | comp {n k m : ℕ} (A : ZxTerm n k) (B : ZxTerm k m) : ZxTerm n m
   /-- Parallel composition (tensor): place A and B side by side -/
   | tens {n₁ m₁ n₂ m₂ : ℕ} (A : ZxTerm n₁ m₁) (B : ZxTerm n₂ m₂) : ZxTerm (n₁ + n₂) (m₁ + m₂)
+  /-- Swap/permutation: exchanges n wires with m wires -/
+  | swap (n m : ℕ) : ZxTerm (n + m) (m + n)
 
 namespace ZxTerm
 
@@ -98,9 +97,6 @@ def empty : ZxTerm 0 0 := ZxTerm.gen Generator.empty
 
 /-- Identity wire -/
 def id : ZxTerm 1 1 := ZxTerm.gen Generator.id
-
-/-- Swap n wires with m wires -/
-def swap (n m : ℕ) : ZxTerm (n + m) (m + n) := ZxTerm.gen (Generator.swap n m)
 
 /-- Hadamard gate -/
 def H : ZxTerm 1 1 := ZxTerm.gen Generator.H
@@ -137,7 +133,6 @@ def dagger {n m : ℕ} : ZxTerm n m → ZxTerm m n
   | .gen g => match g with
     | .empty => ZxTerm.gen Generator.empty
     | .id => ZxTerm.gen Generator.id
-    | .swap n' m' => ZxTerm.gen (Generator.swap m' n')
     | .H => ZxTerm.gen Generator.H
     | .Z α n' m' => ZxTerm.gen (Generator.Z (-α) m' n')
     | .X α n' m' => ZxTerm.gen (Generator.X (-α) m' n')
@@ -145,5 +140,6 @@ def dagger {n m : ℕ} : ZxTerm n m → ZxTerm m n
     | .cap => ZxTerm.gen Generator.cup
   | f ; g => dagger g ; dagger f
   | f ⊗' g => dagger f ⊗' dagger g
+  | .swap n' m' => ZxTerm.swap m' n'
 
 @[inherit_doc] notation:max A"†" => dagger A

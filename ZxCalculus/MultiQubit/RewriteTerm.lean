@@ -96,13 +96,17 @@ inductive ZxEquiv : {n m : ℕ} → ZxTerm n m → ZxTerm n m → Prop
 
 -- ZX-calculus specific rewrite rules
 
-/-- Spider fusion for Z spiders: composing Z spiders adds their phases -/
-| z_fus : ∀ {n m k} (α β : ZMod 8), ZxEquiv
+/-- Spider fusion for Z spiders: composing Z spiders adds their phases.
+The middle wire count must be positive (m ≥ 1) for orthogonality of
+the computational basis states `|0⟩^⊗m` and `|1⟩^⊗m`. -/
+| z_fus : ∀ {n m k} (α β : ZMod 8), 0 < m → ZxEquiv
     ((Z α n m).comp (Z β m k))
     (Z (α + β) n k)
 
-/-- Spider fusion for X spiders: composing X spiders adds their phases -/
-| x_fus : ∀ {n m k} (α β : ZMod 8), ZxEquiv
+/-- Spider fusion for X spiders: composing X spiders adds their phases.
+The middle wire count must be positive (m ≥ 1) for orthogonality of
+the Hadamard basis states `|+⟩^⊗m` and `|−⟩^⊗m`. -/
+| x_fus : ∀ {n m k} (α β : ZMod 8), 0 < m → ZxEquiv
     ((X α n m).comp (X β m k))
     (X (α + β) n k)
 

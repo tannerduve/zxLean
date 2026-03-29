@@ -56,7 +56,7 @@ theorem hadamard_involutive : ZxEquiv (H ; H) id := by
 
   -- Fuse the middle Z spiders: Z₂ ; Z₂ = Z₄ (using z_fus)
   have z_fuse : ZxEquiv (Z 2 1 1 ; Z 2 1 1) (Z 4 1 1) := by
-    have := @z_fus 1 1 1 2 2
+    have := @z_fus 1 1 1 _ _ (by omega) 2 2
     ring_nf at this
     exact this
   sorry
@@ -66,7 +66,7 @@ theorem hadamard_involutive : ZxEquiv (H ; H) id := by
 /-- Fusing two S gates gives Pauli Z -/
 theorem s_s_is_pauliZ : ZxEquiv (S ; S) PauliZ := by
   simp only [S, PauliZ, Rz]
-  have h := @z_fus 1 1 1 2 2
+  have h := @z_fus 1 1 1 _ _ (by omega) 2 2
   ring_nf at h ⊢
   exact h
 
@@ -74,14 +74,14 @@ theorem s_s_is_pauliZ : ZxEquiv (S ; S) PauliZ := by
 
 /-- Z and -Z compose to identity -/
 theorem z_cancel (α : ZMod 8) : ZxEquiv (Z α 1 1 ; Z (-α) 1 1) id := by
-  have h := @z_fus 1 1 1 α (-α)
+  have h := @z_fus 1 1 1 _ _ (by omega) α (-α)
   have h' := ZxEquiv.z_id
   simp only [add_neg_cancel] at h
   exact ZxEquiv.trans h h'
 
 /-- X and -X compose to identity -/
 theorem x_cancel (α : ZMod 8) : ZxEquiv (X α 1 1 ; X (-α) 1 1) id := by
-  have h := @x_fus 1 1 1 α (-α)
+  have h := @x_fus 1 1 1 _ _ (by omega) α (-α)
   have h' := ZxEquiv.x_id
   simp only [add_neg_cancel] at h
   exact ZxEquiv.trans h h'
@@ -91,7 +91,7 @@ theorem x_cancel (α : ZMod 8) : ZxEquiv (X α 1 1 ; X (-α) 1 1) id := by
 /-- S is T squared - Fusing two π/4 Z-rotations gives a π/2 rotation (S gate) -/
 theorem s_is_t_t : ZxEquiv (T ; T) S := by
   simp only [S, T, Rz]
-  have h := @z_fus 1 1 1 1 1
+  have h := @z_fus 1 1 1 _ _ (by omega) 1 1
   ring_nf at h
   exact h
 
